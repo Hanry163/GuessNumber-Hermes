@@ -1,0 +1,20 @@
+# Build artifacts
+bin/
+dist/
+build/
+*.spec
+*.exe
+__pycache__/
+*.pyc
+.buildozer/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
