@@ -49,7 +49,9 @@ jobs:
             ${{ runner.os }}-buildozer-
 
       - name: Build with buildozer
+        working-directory: ${{ github.workspace }}
         run: |
+          ls -la buildozer.spec
           python3 -m buildozer android debug 2>&1
 
       - name: Upload debug APK
