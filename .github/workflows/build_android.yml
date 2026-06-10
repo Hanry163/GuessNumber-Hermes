@@ -31,8 +31,12 @@ jobs:
 
       - name: Install buildozer
         run: |
-          pip install --upgrade pip
-          pip install --user --upgrade buildozer cython pillow
+          python3 -m pip install --upgrade pip
+          python3 -m pip install buildozer cython pillow
+
+      - name: Show buildozer version
+        run: |
+          python3 -m buildozer --version
 
       - name: Cache buildozer
         id: cache-buildozer
@@ -45,23 +49,12 @@ jobs:
             ${{ runner.os }}-buildozer-
 
       - name: Build with buildozer
-        working-directory: ${{ github.workspace }}
         run: |
           python3 -m buildozer android debug 2>&1
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: GuessNumber-APK
-          path: |
-            bin/*.apk
-            !bin/*-debug.apk
-          if-no-files-found: warn
-
-      - name: Upload debug APK (fallback)
-        if: hashFiles('bin/*.apk') == ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: GuessNumber-APK-debug
           path: bin/*.apk
           if-no-files-found: error
