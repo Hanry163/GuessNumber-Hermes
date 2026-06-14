@@ -2,6 +2,7 @@
 main.py - 猜数字游戏 Kivy 主程序
 Windows & Android 双版本
 """
+# -*- coding: utf-8 -*-
 import os
 import sys
 import socket
@@ -450,11 +451,20 @@ class InfoPopup(Popup):
     """信息提示对话框"""
     def __init__(self, title, message, size_hint=None, **kwargs):
         super().__init__(**kwargs)
-        self.title = title
+        self.title = ' '
         self.size_hint = size_hint or (0.8, 0.35)
         self.auto_dismiss = True
 
         layout = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(15))
+
+        if title.strip():
+            layout.add_widget(ChineseLabel(
+                text=title,
+                font_size=dp(14) if IS_MOBILE else dp(12),
+                color=COLORS['primary'],
+                halign='center', valign='middle',
+                size_hint_y=None, height=dp(30)
+            ))
 
         msg_label = ChineseLabel(
             text=message,
@@ -828,7 +838,7 @@ class RankingScreen(BoxLayout):
         no_btn.bind(on_press=lambda x: self._dismiss_popup(x))
         btn_box.add_widget(no_btn)
         content.add_widget(btn_box)
-        popup = Popup(title='警告', content=content,
+                popup = Popup(title=' ', content=content,
                       size_hint=(0.6, 0.35), auto_dismiss=False)
         self._reset_popup = popup
         popup.open()
@@ -1366,11 +1376,18 @@ class ServerGameScreen(BoxLayout):
 
     def _ask_new_round(self):
         popup = Popup(
-            title='继续游戏？',
+            title=' ',
             size_hint=(0.8, 0.35),
             auto_dismiss=False
         )
         layout = BoxLayout(orientation='vertical', spacing=dp(15), padding=dp(20))
+        layout.add_widget(ChineseLabel(
+            text='继续游戏？',
+            font_size=dp(14) if IS_MOBILE else dp(12),
+            color=COLORS['primary'],
+            halign='center', valign='middle',
+            size_hint_y=None, height=dp(25)
+        ))
         layout.add_widget(ChineseLabel(
             text='是否开始新一轮游戏？',
             font_size=dp(16) if IS_MOBILE else dp(14),
@@ -1415,8 +1432,15 @@ class ServerGameScreen(BoxLayout):
             InfoPopup(title='提示', message='没有其他客户端可移交服务器').open()
             return
 
-        popup = Popup(title='选择新服务器', size_hint=(0.7, 0.5), auto_dismiss=True)
+        popup = Popup(title=' ', size_hint=(0.7, 0.5), auto_dismiss=True)
         layout = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(10))
+        layout.add_widget(ChineseLabel(
+            text='选择新服务器',
+            font_size=dp(14) if IS_MOBILE else dp(12),
+            color=COLORS['primary'],
+            halign='center', valign='middle',
+            size_hint_y=None, height=dp(25)
+        ))
         layout.add_widget(ChineseLabel(
             text='选择移交服务器的目标设备:',
             font_size=dp(14),
@@ -1763,21 +1787,21 @@ class GuessNumberApp(App):
                     auto_dismiss=True
                 )
                 layout = BoxLayout(orientation='vertical', spacing=dp(15), padding=dp(20))
-                layout.add_widget(Label(
+                layout.add_widget(ChineseLabel(
                     text='确定退出游戏？',
                     font_size=dp(18),
                     color=COLORS['text'],
                     halign='center', valign='middle'
                 ))
                 btn_layout = BoxLayout(spacing=dp(15), size_hint_y=None, height=dp(50))
-                btn_yes = Button(
+                btn_yes = ChineseButton(
                     text='退出',
                     background_color=COLORS['danger'],
                     background_normal='',
                     color=COLORS['text']
                 )
                 btn_yes.bind(on_press=lambda x: (popup.dismiss(), self.stop()))
-                btn_no = Button(
+                btn_no = ChineseButton(
                     text='取消',
                     background_color=COLORS['bg_card'],
                     background_normal='',
