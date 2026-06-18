@@ -2,6 +2,7 @@
 main.py - 猜数字游戏 Kivy 主程序
 Windows & Android 双版本
 """
+# -*- coding: utf-8 -*-
 import os
 import sys
 import socket
@@ -136,15 +137,17 @@ class ChineseToggleButton(ToggleButton):
 
 
 class DigitInput(TextInput):
-    """单个数字输入框，最多1位，支持方向键和退格键导航"""
+    """单个数字输入框，最多1位，支持方向键、退格键导航和去重"""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.input_filter = 'int'
+        self.input_type = 'number'
         self.font_size = dp(28) if IS_MOBILE else dp(24)
         self.size_hint = (1, None)
         self.height = dp(60) if IS_MOBILE else dp(50)
         self.halign = 'center'
         self.multiline = False
+        self.write_tab = False
         self.background_color = COLORS['bg_input']
         self.foreground_color = COLORS['text']
         self.cursor_color = COLORS['primary']
@@ -154,8 +157,18 @@ class DigitInput(TextInput):
         self.max_length = 1
         self.bind(text=self._on_text_change)
 
+    def _is_duplicate(self, digit):
+        """检查 digit 是否已在同级其他输入框中存在（去重）"""
+        parent = self.parent
+        if not parent or not hasattr(parent, 'inputs'):
+            return False
+        for inp in parent.inputs:
+            if inp is not self and inp.text == digit:
+                return True
+        return False
+
     def keyboard_on_key_down(self, window, keycode, text, modifiers):
-        """拦截方向键/退格键导航，以及单数字替换"""
+        """拦截方向键/退格键导航，以及单数字替换（含去重）"""
         scancode = keycode[0]
         parent = self.parent
 
@@ -175,9 +188,12 @@ class DigitInput(TextInput):
                 parent.on_input_key(self, 'prev')
                 return True
 
-        # 拦截所有数字键，只保留最后1位（不让父类处理，避免 input_filter 叠加字符）
+        # 拦截所有数字键
         if (48 <= scancode <= 57) or (96 <= scancode <= 105):
             digit = chr(scancode - 48) if scancode <= 57 else chr(scancode - 96)
+            # 去重检查：如果这个数字已被其他输入框使用，不予输入
+            if self._is_duplicate(digit):
+                return True
             self.text = digit
             Clock.schedule_once(lambda dt: self._notify_parent(), 0)
             return True
@@ -191,6 +207,10 @@ class DigitInput(TextInput):
         digits = ''.join(c for c in value if c.isdigit())
         if len(digits) > 1 or digits != value:
             instance.text = digits
+            return
+        # 去重兜底（非键盘输入场景，如粘贴等）
+        if instance._is_duplicate(value):
+            instance.text = ''
             return
         # 数字输入完毕，通知父级跳转
         Clock.schedule_once(lambda dt: self._notify_parent(), 0)
@@ -319,9 +339,7 @@ class GuessInputRow(BoxLayout):
         idx = self.inputs.index(instance)
         if idx < 3:
             nxt = self.inputs[idx + 1]
-            Clock.schedule_once(lambda dt: setattr(nxt, 'focus', True), 0)
-        else:
-            Clock.schedule_once(lambda dt: setattr(self.submit_btn, 'focus', True), 0)
+            Clock.schedule_once(lambda dt: setattr(nxt, 'focus', True), 0.05)
 
     def on_input_key(self, instance, direction):
         """DigitInput 方向键/退格键导航：direction='prev' 或 'next'"""
@@ -348,6 +366,9 @@ class GuessInputRow(BoxLayout):
             return
         guess_values = [inp.text for inp in self.inputs]
         if any(not v or len(v) != 1 or not v.isdigit() for v in guess_values):
+            return
+        # 去重校验
+        if len(set(guess_values)) != 4:
             return
         guess = [int(v) for v in guess_values]
         self.on_submit_callback(guess)
@@ -450,11 +471,20 @@ class InfoPopup(Popup):
     """信息提示对话框"""
     def __init__(self, title, message, size_hint=None, **kwargs):
         super().__init__(**kwargs)
-        self.title = title
+        self.title = ' '
         self.size_hint = size_hint or (0.8, 0.35)
         self.auto_dismiss = True
 
         layout = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(15))
+
+        if title.strip():
+            layout.add_widget(ChineseLabel(
+                text=title,
+                font_size=dp(14) if IS_MOBILE else dp(12),
+                color=COLORS['primary'],
+                halign='center', valign='middle',
+                size_hint_y=None, height=dp(30)
+            ))
 
         msg_label = ChineseLabel(
             text=message,
@@ -664,35 +694,35 @@ class NicknameScreen(BoxLayout):
         super().__init__(**kwargs)
         self.app = app
         self.orientation = 'vertical'
-        self.spacing = dp(20)
-        self.padding = [dp(30), dp(60)]
+        self.spacing = dp(10)
+        self.padding = [dp(30), dp(30)]
 
         title = ChineseLabel(
             text='猜数字',
-            font_size=dp(42) if IS_MOBILE else dp(36),
+            font_size=dp(36) if IS_MOBILE else dp(32),
             color=COLORS['text'],
-            size_hint_y=0.25, halign='center', valign='middle'
+            size_hint_y=0.15, halign='center', valign='middle'
         )
         title.bind(size=title.setter('text_size'))
         self.add_widget(title)
 
-        input_area = BoxLayout(orientation='vertical', spacing=dp(10),
-                               size_hint_y=None, height=dp(200),
+        input_area = BoxLayout(orientation='vertical', spacing=dp(8),
+                               size_hint_y=None, height=dp(160),
                                pos_hint={'center_x': 0.5, 'center_y': 0.5})
         input_area.add_widget(ChineseLabel(
             text='请输入你的昵称',
-            font_size=dp(20) if IS_MOBILE else dp(17),
+            font_size=dp(18) if IS_MOBILE else dp(15),
             color=COLORS['text'], halign='center',
-            size_hint_y=None, height=dp(35)))
+            size_hint_y=None, height=dp(30)))
 
         self.name_input = TextInput(
-            text='', font_size=dp(28) if IS_MOBILE else dp(24),
-            size_hint=(0.8, None), height=dp(55) if IS_MOBILE else dp(48),
+            text='', font_size=dp(20) if IS_MOBILE else dp(22),
+            size_hint=(0.8, None), height=dp(46) if IS_MOBILE else dp(44),
             pos_hint={'center_x': 0.5}, halign='center',
             background_color=COLORS['bg_input'],
             foreground_color=COLORS['text'],
             cursor_color=COLORS['primary'],
-            padding=(0, dp(12)), write_tab=False, multiline=False)
+            padding=(dp(8), dp(10)), write_tab=False, multiline=False)
         if _FONT_PATH:
             self.name_input.font_name = 'ChineseFont'
         input_area.add_widget(self.name_input)
@@ -710,12 +740,12 @@ class NicknameScreen(BoxLayout):
             size_hint_y=None, height=dp(25)))
         self.add_widget(input_area)
 
-        btn_layout = BoxLayout(orientation='vertical', spacing=dp(12),
-                               size_hint_y=None, height=dp(120),
+        btn_layout = BoxLayout(orientation='vertical', spacing=dp(8),
+                               size_hint_y=None, height=dp(80),
                                pos_hint={'center_x': 0.5})
         confirm_btn = ChineseButton(
-            text='确定', font_size=dp(20) if IS_MOBILE else dp(17),
-            size_hint=(0.6, None), height=dp(52) if IS_MOBILE else dp(46),
+            text='确定', font_size=dp(18) if IS_MOBILE else dp(16),
+            size_hint=(0.6, None), height=dp(46) if IS_MOBILE else dp(42),
             pos_hint={'center_x': 0.5}, background_color=COLORS['primary'],
             background_normal='', color=COLORS['text'])
         confirm_btn.bind(on_press=lambda x: self._confirm())
@@ -828,7 +858,7 @@ class RankingScreen(BoxLayout):
         no_btn.bind(on_press=lambda x: self._dismiss_popup(x))
         btn_box.add_widget(no_btn)
         content.add_widget(btn_box)
-        popup = Popup(title='警告', content=content,
+        popup = Popup(title=' ', content=content,
                       size_hint=(0.6, 0.35), auto_dismiss=False)
         self._reset_popup = popup
         popup.open()
@@ -1366,11 +1396,18 @@ class ServerGameScreen(BoxLayout):
 
     def _ask_new_round(self):
         popup = Popup(
-            title='继续游戏？',
+            title=' ',
             size_hint=(0.8, 0.35),
             auto_dismiss=False
         )
         layout = BoxLayout(orientation='vertical', spacing=dp(15), padding=dp(20))
+        layout.add_widget(ChineseLabel(
+            text='继续游戏？',
+            font_size=dp(14) if IS_MOBILE else dp(12),
+            color=COLORS['primary'],
+            halign='center', valign='middle',
+            size_hint_y=None, height=dp(25)
+        ))
         layout.add_widget(ChineseLabel(
             text='是否开始新一轮游戏？',
             font_size=dp(16) if IS_MOBILE else dp(14),
@@ -1415,8 +1452,15 @@ class ServerGameScreen(BoxLayout):
             InfoPopup(title='提示', message='没有其他客户端可移交服务器').open()
             return
 
-        popup = Popup(title='选择新服务器', size_hint=(0.7, 0.5), auto_dismiss=True)
+        popup = Popup(title=' ', size_hint=(0.7, 0.5), auto_dismiss=True)
         layout = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(10))
+        layout.add_widget(ChineseLabel(
+            text='选择新服务器',
+            font_size=dp(14) if IS_MOBILE else dp(12),
+            color=COLORS['primary'],
+            halign='center', valign='middle',
+            size_hint_y=None, height=dp(25)
+        ))
         layout.add_widget(ChineseLabel(
             text='选择移交服务器的目标设备:',
             font_size=dp(14),
@@ -1763,21 +1807,21 @@ class GuessNumberApp(App):
                     auto_dismiss=True
                 )
                 layout = BoxLayout(orientation='vertical', spacing=dp(15), padding=dp(20))
-                layout.add_widget(Label(
+                layout.add_widget(ChineseLabel(
                     text='确定退出游戏？',
                     font_size=dp(18),
                     color=COLORS['text'],
                     halign='center', valign='middle'
                 ))
                 btn_layout = BoxLayout(spacing=dp(15), size_hint_y=None, height=dp(50))
-                btn_yes = Button(
+                btn_yes = ChineseButton(
                     text='退出',
                     background_color=COLORS['danger'],
                     background_normal='',
                     color=COLORS['text']
                 )
                 btn_yes.bind(on_press=lambda x: (popup.dismiss(), self.stop()))
-                btn_no = Button(
+                btn_no = ChineseButton(
                     text='取消',
                     background_color=COLORS['bg_card'],
                     background_normal='',
@@ -1806,6 +1850,8 @@ class GuessNumberApp(App):
         else:
             Window.maximize()
         Window.clearcolor = COLORS['bg_dark']
+        if IS_MOBILE:
+            Window.softinput_mode = 'below_target'
 
     def clear_screen(self):
         self.root_screen.clear_widgets()
